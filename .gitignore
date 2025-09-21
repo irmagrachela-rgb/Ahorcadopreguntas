@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego del Ahorcado</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Juego del Ahorcado 🤯</h1>
+        <div id="game-container">
+            <canvas id="hangman-canvas" width="200" height="250"></canvas>
+            <div id="word-display"></div>
+            <div id="message"></div>
+            <div id="keyboard"></div>
+            <button id="new-game-btn">Nuevo Juego</button>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
+
+
+
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background-color: #f0f0f0;
+    margin: 0;
+}
+
+.container {
+    text-align: center;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+#hangman-canvas {
+    border: 2px solid #333;
+    background-color: #fff;
+    margin-bottom: 20px;
+}
+
+#word-display {
+    font-size: 2em;
+    letter-spacing: 5px;
+    margin: 20px 0;
+}
+
+#keyboard {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 20px;
+}
+
+.key {
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    padding: 10px 15px;
+    margin: 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: background-color 0.3s;
+}
+
+.key:hover {
+    background-color: #0056b3;
+}
+
+.key.correct {
+    background-color: #28a745;
+}
+
+.key.incorrect {
+    background-color: #dc3545;
+}
+
+#message {
+    font-size: 1.2em;
+    font-weight: bold;
+    margin-top: 15px;
+    height: 30px;
+}
+
+#new-game-btn {
+    margin-top: 20px;
+    padding: 10px 20px;
+    background-color: #6c757d;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 1em;
+}
+
+#new-game-btn:hover {
+    background-color: #5a6268;
+}
+
+/* Oculta los elementos al inicio */
+.key.hidden {
+    display: none;
+}
+#new-game-btn.hidden {
+    display: none;
+}
+
+
+
+
+
+document.addEventListener('DOMContentLoaded', () => {
+    const questionsAndAnswers = [
+        { question: '1. ¿En qué país surgió el sistema lancasteriano?', answer: 'INGLATERRA' },
+        { question: '2. Menciona al menos un país que lo adoptaron.', answer: 'COLOMBIA' },
+        { question: '3. ¿En qué año se fundó en México la compañía lancasteriana relacionada con este sistema?', answer: '1822' },
+        { question: '4. ¿Qué valores buscaba inculcar además de enseñar a leer, escribir y contar?', answer: 'RELIGIOSOS Y MORALES' }
+    ];
+
+    const wordDisplay = document.getElementById('word-display');
+    const keyboardDiv = document.getElementById('keyboard');
+    const messageDiv = document.getElementById('message');
+    const newGameBtn = document.getElementById('new-game-btn');
+    const canvas = document.getElementById('hangman-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let currentQuestion, currentAnswer, guessedLetters, incorrectGuesses;
+    const maxIncorrectGuesses = 6;
+
+    // Partes del ahorcado a dibujar
+    const hangmanParts = [
+        () => { // Cabeza
+            ctx.beginPath();
+            ctx.arc(100, 70, 20, 0, Math.PI * 2);
+            ctx.stroke();
+        },
+        () => { // Cuerpo
+            ctx.moveTo(100, 90);
+            ctx.lineTo(100, 150);
+            ctx.stroke();
+        },
+        () => { // Brazo derecho
+            ctx.moveTo(100, 100);
+            ctx.lineTo(130, 130);
+            ctx.stroke();
+        },
+        () => { // Brazo izquierdo
+            ctx.moveTo(100, 100);
+            ctx.lineTo(70, 130);
+            ctx.stroke();
+        },
+        () => { // Pierna derecha
+            ctx.moveTo(100, 150);
+            ctx.lineTo(130, 180);
+            ctx.stroke();
+        },
+        () => { // Pierna izquierda
+            ctx.moveTo(100, 150);
+            ctx.lineTo(70, 180);
+            ctx.stroke();
+        }
+    ];
+
+    function drawHangman() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+
+        // Base
+        ctx.beginPath();
+        ctx.moveTo(10, 240);
+        ctx.lineTo(190, 240);
+        ctx.stroke();
+
+        // Poste vertical
+        ctx.beginPath();
+        ctx.moveTo(30, 240);
+        ctx.lineTo(30, 20);
+        ctx.stroke();
+
+        // Poste horizontal
+        ctx.beginPath();
+        ctx.moveTo(28, 20);
+        ctx.lineTo(100, 20);
+        ctx.stroke();
+
+        // Cuerda
+        ctx.beginPath();
+        ctx.moveTo(100, 20);
+        ctx.lineTo(100, 50);
+        ctx.stroke();
+
+        // Dibujar las partes del cuerpo
+        for (let i = 0; i < incorrectGuesses; i++) {
+            hangmanParts[i]();
+        }
+    }
+
+    function startGame() {
+        // Seleccionar una pregunta y respuesta al azar
+        const randomIndex = Math.floor(Math.random() * questionsAndAnswers.length);
+        const selectedQA = questionsAndAnswers[randomIndex];
+        currentQuestion = selectedQA.question;
+        currentAnswer = selectedQA.answer.toUpperCase();
+        guessedLetters = new Set();
+        incorrectGuesses = 0;
+        
+        // Mostrar la pregunta
+        messageDiv.textContent = currentQuestion;
+        
+        // Reiniciar el teclado
+        keyboardDiv.innerHTML = '';
+        for (let i = 65; i <= 90; i++) {
+            const letter = String.fromCharCode(i);
+            const key = document.createElement('button');
+            key.textContent = letter;
+            key.className = 'key';
+            key.addEventListener('click', () => handleGuess(letter, key));
+            keyboardDiv.appendChild(key);
+        }
+
+        updateWordDisplay();
+        drawHangman();
+        newGameBtn.classList.add('hidden');
+    }
+
+    function updateWordDisplay() {
+        let displayWord = '';
+        for (const char of currentAnswer) {
+            if (char === ' ') {
+                displayWord += '  ';
+            } else if (guessedLetters.has(char)) {
+                displayWord += char;
+            } else {
+                displayWord += '_';
+            }
+            displayWord += ' ';
+        }
+        wordDisplay.textContent = displayWord.trim();
+    }
+
+    function handleGuess(letter, key) {
+        if (guessedLetters.has(letter) || incorrectGuesses >= maxIncorrectGuesses) {
+            return;
+        }
+
+        guessedLetters.add(letter);
+        
+        if (currentAnswer.includes(letter)) {
+            key.classList.add('correct');
+            updateWordDisplay();
+            checkWin();
+        } else {
+            key.classList.add('incorrect');
+            incorrectGuesses++;
+            drawHangman();
+            checkLoss();
+        }
+    }
+
+    function checkWin() {
+        const uniqueLetters = new Set(currentAnswer.replace(/ /g, ''));
+        if (guessedLetters.size >= uniqueLetters.size && [...uniqueLetters].every(letter => guessedLetters.has(letter))) {
+            messageDiv.textContent = `¡Felicitaciones! Ganaste 🎉. La respuesta es: ${currentAnswer}`;
+            endGame();
+        }
+    }
+
+    function checkLoss() {
+        if (incorrectGuesses >= maxIncorrectGuesses) {
+            messageDiv.textContent = `¡Lo siento! Perdiste 😢. La respuesta correcta era: ${currentAnswer}`;
+            endGame();
+        }
+    }
+
+    function endGame() {
+        const keys = document.querySelectorAll('.key');
+        keys.forEach(key => key.removeEventListener('click', handleGuess));
+        newGameBtn.classList.remove('hidden');
+    }
+
+    newGameBtn.addEventListener('click', startGame);
+
+    startGame();
+});
